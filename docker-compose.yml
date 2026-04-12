@@ -1,0 +1,11 @@
+services:
+  postgres:
+    image: postgres:16-alpline
+    environment:
+      POSTGRES_DB: aulstay
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ~/aulstay-pg-data:/var/lib/postgresql/data
