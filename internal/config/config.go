@@ -11,7 +11,7 @@ type Config struct {
 func Load() *Config {
 	return &Config{
 		Port:        os.Getenv("PORT"),
-		DatabaseURL: os.Getenv("DatabaseURL"),
+		DatabaseURL: os.Getenv("DATABASE_URL"),
 		AdminAPIKey: os.Getenv("AdminAPIKey"),
 	}
 }

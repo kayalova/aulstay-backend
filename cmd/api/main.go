@@ -1,49 +1,141 @@
 package main
 
 import (
-	"aulstay/internal/config"
-	"aulstay/internal/handler"
+	"context"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"aulstay/internal/config"
+	bookingHandler "aulstay/internal/handler/booking"
+	homeHandler "aulstay/internal/handler/home"
+	homeRepo "aulstay/internal/repository/home"
+	homeService "aulstay/internal/service/home"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
+	"github.com/pressly/goose/v3"
 )
 
-func main() {
-
+func run() error {
+	// получаем конфиг
 	if err := godotenv.Load(); err != nil {
-		log.Fatal("Error while reading .env: ", err.Error())
+		return fmt.Errorf("Error while reading .env: ", err.Error())
 	}
 
 	cfg := config.Load()
 
-	homeHandler := handler.NewHomeHandler(nil)       // todo
-	bookingHandler := handler.NewBookingHandler(nil) // todo
+	ctx := context.Background()
+
+	// настраиваем коннекты к бд
+	dbConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("Error while pgxpool parse connection string: ", err.Error())
+	}
+
+	dbConfig.MaxConns = 10
+	dbConfig.MinConns = 2
+	dbConfig.HealthCheckPeriod = time.Minute * 5
+
+	pool, err := pgxpool.NewWithConfig(ctx, dbConfig)
+	if err != nil {
+		return fmt.Errorf("Error while connecting to database: %w", err)
+	}
+	defer pool.Close()
+
+	if err := pool.Ping(ctx); err != nil {
+		return fmt.Errorf("Database is not reachable: %w", err)
+	}
+
+	// подключаем мигратор и завершаем после применения миграций
+	db := stdlib.OpenDBFromPool(pool)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("Error while set postgres dialect for goose: %w", err)
+	}
+	if err := goose.Up(db, "migrations"); err != nil {
+		return fmt.Errorf("Error while running migrations: %w", err) // defer не вызовется
+	}
+	if err := db.Close(); err != nil {
+		log.Println("Error while close goose connection: %w", err)
+	}
+
+	// создаем ручки, репозитории, сервисы
+	homeRepository := homeRepo.New(pool)
+
+	homeServ := homeService.New(homeRepository)
+
+	homeHandle := homeHandler.New(homeServ)
+	bookingHandle := bookingHandler.New(nil) // todo
 
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Route("/homes", func(r chi.Router) {
-			r.Get("/", homeHandler.GetAll)
-			r.Get("/{id}", homeHandler.GetOne)
-			r.Get("/{id}/calendar", homeHandler.Calendar)
+			r.Get("/", homeHandle.GetAll)
+			r.Get("/{id}", homeHandle.GetOne)
+			r.Get("/{id}/calendar", homeHandle.Calendar)
 		})
 
-		r.Post("/bookings", bookingHandler.Create)
+		r.Post("/bookings", bookingHandle.Create)
 	})
 
 	router.Route("/admin/v1", func(r chi.Router) {
 		// r.Use() // check header
-
-		r.Post("/homes", homeHandler.CreateOne)
-
-		r.Get("/bookings", bookingHandler.GetAll)
-		r.Post("/bookings/{id}/confirm", bookingHandler.Confirm)
-		r.Post("/bookings/{id}/cancel", bookingHandler.Cancel)
-		r.Post("/bookings/{id}/complete", bookingHandler.Complete)
+		r.Post("/homes", homeHandle.CreateOne)
+		r.Get("/bookings", bookingHandle.GetAll)
+		r.Post("/bookings/{id}/confirm", bookingHandle.Confirm)
+		r.Post("/bookings/{id}/cancel", bookingHandle.Cancel)
+		r.Post("/bookings/{id}/complete", bookingHandle.Complete)
 	})
 
-	if err := http.ListenAndServe(":"+cfg.Port, router); err != nil {
-		log.Fatal("Error while connect to http server: ", err.Error())
+	// нужны ли нам тут таймауты будет nginx
+	server := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second, // по сути nginx решает проблему, но пусть будет
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	serverErr := make(chan error, 1)
+	// defer close(serverErr) есть риск записи в закрытый канал, если после Shutdown() сервер вернет не ErrServerClosed
+	go func() {
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			serverErr <- fmt.Errorf("Error while connect to http server: %w", err)
+		}
+	}()
+
+	log.Println("Server running on port", cfg.Port)
+
+	// graceful shutdown
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	select {
+	case err := <-serverErr:
+		return fmt.Errorf("server error: %w", err)
+	case <-quit:
+		log.Println("Shutting down...")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("Server forced to shutdown: %w", err)
+	}
+
+	log.Println("Server stopped")
+	return nil
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err) // по хорошему бы проверить что деферы уже отработали
 	}
 }
