@@ -1,0 +1,16 @@
+meta {
+  name: Get All Homes
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/api/v1/homes
+  body: none
+  auth: none
+}
+
+params:query {
+  ~page: 1
+  ~limit: 10
+}

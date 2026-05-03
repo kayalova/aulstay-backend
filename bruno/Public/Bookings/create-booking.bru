@@ -1,0 +1,24 @@
+meta {
+  name: Create Booking
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/bookings
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "home_id": "{{home_id}}",
+    "guest_name": "Заира Магомедова",
+    "guest_phone": "+79031112233",
+    "guest_email": "zaira@example.com",
+    "guest_count": 2,
+    "check_in": "2026-06-10",
+    "check_out": "2026-06-14",
+    "comment": "Хотим организовать поход к водопаду"
+  }
+}

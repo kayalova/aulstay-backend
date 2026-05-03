@@ -1,0 +1,15 @@
+meta {
+  name: Get All Bookings
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/admin/v1/bookings
+  body: none
+  auth: none
+}
+
+headers {
+  X-Admin-API-Key: {{admin_api_key}}
+}

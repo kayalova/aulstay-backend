@@ -1,0 +1,15 @@
+meta {
+  name: Cancel Booking
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/admin/v1/bookings/{{booking_id}}/cancel
+  body: none
+  auth: none
+}
+
+headers {
+  X-Admin-API-Key: {{admin_api_key}}
+}

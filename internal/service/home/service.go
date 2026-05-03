@@ -2,28 +2,54 @@ package home
 
 import (
 	"aulstay/internal/domain"
-	handler "aulstay/internal/handler/home"
+	"aulstay/internal/pagination"
 	"context"
+	"time"
 )
 
 type repository interface {
 	GetAll(ctx context.Context, page int, limit int) ([]domain.Home, error)
 	GetOne(ctx context.Context, id string) (domain.Home, error)
 }
+type bookingRepository interface {
+	GetBookedDates(ctx context.Context, homeID string, from, to time.Time) ([]domain.BookedPeriod, error)
+}
 
 type Service struct {
-	repository repository
+	repository        repository
+	bookingRepository bookingRepository
 }
 
-func New(repository repository) *Service {
-	return &Service{repository: repository}
+func New(repository repository, bookingRepo bookingRepository) *Service {
+	return &Service{
+		repository:        repository,
+		bookingRepository: bookingRepo,
+	}
 }
 
-func (s *Service) GetAll(ctx context.Context, query handler.HomeQuery) ([]domain.Home, error) {
+func (s *Service) GetAll(ctx context.Context, query pagination.HomeQuery) ([]domain.Home, error) {
 	return s.repository.GetAll(ctx, query.Page, query.Limit)
 }
 
-// add calendar
-func (s *Service) GetById(ctx context.Context, id string) (domain.Home, error) {
-	return s.repository.GetOne(ctx, id)
+func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error) {
+	home, err := s.repository.GetOne(ctx, id)
+	if err != nil {
+		return domain.Home{}, nil, err
+	}
+
+	if !withCalendar {
+		return home, nil, nil
+	}
+
+	// по дефолту ищем брони для текущего месяца
+	now := time.Now()
+	from := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 1, 0) // первый день следующего месяца
+
+	periods, err := s.bookingRepository.GetBookedDates(ctx, id, from, to)
+	if err != nil {
+		return domain.Home{}, nil, err
+	}
+
+	return home, periods, nil
 }

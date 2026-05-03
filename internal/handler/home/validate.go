@@ -1,18 +1,14 @@
 package home
 
 import (
+	"aulstay/internal/pagination"
 	"errors"
 	"net/http"
 	"strconv"
 )
 
-type HomeQuery struct {
-	Page  int
-	Limit int
-}
-
-func parseHomeQuery(r *http.Request) (HomeQuery, error) {
-	q := HomeQuery{
+func parseHomeQuery(r *http.Request) (pagination.HomeQuery, error) {
+	q := pagination.HomeQuery{
 		Page:  1,
 		Limit: 30,
 	}

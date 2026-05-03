@@ -1,0 +1,30 @@
+meta {
+  name: Create Home
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/admin/v1/homes
+  body: json
+  auth: none
+}
+
+headers {
+  X-Admin-API-Key: {{admin_api_key}}
+}
+
+body:json {
+  {
+    "host_name": "Магомед Алиев",
+    "host_phone": "+79281234567",
+    "title": "Горный уют в Гунибе",
+    "description": "Уютный домик в горах с видом на водопад. Рядом лес и чистый воздух.",
+    "district": "Гунибский район",
+    "village": "Гуниб",
+    "price_per_night": 2500,
+    "max_guests": 4,
+    "amenities": ["wifi", "kitchen", "heating", "parking"],
+    "photos": []
+  }
+}

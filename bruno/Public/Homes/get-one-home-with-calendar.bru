@@ -1,0 +1,15 @@
+meta {
+  name: Get One Home With Calendar
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/api/v1/homes/{{home_id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  withCalendar: true
+}

@@ -13,6 +13,7 @@ import (
 	"aulstay/internal/config"
 	bookingHandler "aulstay/internal/handler/booking"
 	homeHandler "aulstay/internal/handler/home"
+	bookingRepo "aulstay/internal/repository/booking"
 	homeRepo "aulstay/internal/repository/home"
 	homeService "aulstay/internal/service/home"
 
@@ -26,7 +27,7 @@ import (
 func run() error {
 	// получаем конфиг
 	if err := godotenv.Load(); err != nil {
-		return fmt.Errorf("Error while reading .env: ", err.Error())
+		return fmt.Errorf("Error while reading .env: %w", err)
 	}
 
 	cfg := config.Load()
@@ -36,7 +37,7 @@ func run() error {
 	// настраиваем коннекты к бд
 	dbConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		return fmt.Errorf("Error while pgxpool parse connection string: ", err.Error())
+		return fmt.Errorf("Error while pgxpool parse connection string: %w", err)
 	}
 
 	dbConfig.MaxConns = 10
@@ -59,16 +60,17 @@ func run() error {
 		return fmt.Errorf("Error while set postgres dialect for goose: %w", err)
 	}
 	if err := goose.Up(db, "migrations"); err != nil {
-		return fmt.Errorf("Error while running migrations: %w", err) // defer не вызовется
+		return fmt.Errorf("Error while running migrations: %w", err)
 	}
 	if err := db.Close(); err != nil {
-		log.Println("Error while close goose connection: %w", err)
+		log.Println("Error while close goose connection:", err.Error())
 	}
 
 	// создаем ручки, репозитории, сервисы
 	homeRepository := homeRepo.New(pool)
+	bookingRepository := bookingRepo.New(pool)
 
-	homeServ := homeService.New(homeRepository)
+	homeServ := homeService.New(homeRepository, bookingRepository)
 
 	homeHandle := homeHandler.New(homeServ)
 	bookingHandle := bookingHandler.New(nil) // todo

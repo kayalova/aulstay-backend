@@ -7,7 +7,6 @@ import (
 )
 
 type repository struct {
-	// db *pgxpool.Pool
 	db repo.DB
 }
 
@@ -43,6 +42,10 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 			return nil, err
 		}
 		homes = append(homes, h)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err // todo: везде добавить алерты и логи
 	}
 
 	return homes, nil
