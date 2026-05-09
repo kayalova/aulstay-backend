@@ -84,3 +84,41 @@ func (r *repository) HasOverlapDates(ctx context.Context, db repo.DB, homeID str
 
 	return exists, nil
 }
+
+func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.BookingSummary, error) {
+	offset := (page - 1) * limit
+
+	rows, err := r.db.Query(ctx, `
+		SELECT b.id, b.guest_name, b.guest_phone, b.guest_count,
+			b.check_in, b.check_out, b.total_price, b.status, b.created_at,
+			h.title as home_title
+		FROM bookings b
+		join homes h on h.id = b.home_id
+		ORDER BY b.created_at DESC
+		LIMIT $1 OFFSET $2
+	`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var bookings []domain.BookingSummary
+	for rows.Next() {
+		var b domain.BookingSummary
+		err := rows.Scan(
+			&b.ID, &b.GuestName, &b.GuestPhone, &b.GuestCount,
+			&b.CheckIn, &b.CheckOut, &b.TotalPrice, &b.Status, &b.CreatedAt,
+			&b.HomeTitle,
+		)
+		if err != nil {
+			return nil, err
+		}
+		bookings = append(bookings, b)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err // todo: везде добавить алерты и логи
+	}
+
+	return bookings, nil
+}

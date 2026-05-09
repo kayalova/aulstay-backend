@@ -12,7 +12,7 @@ import (
 )
 
 type service interface {
-	GetAll(context.Context, pagination.HomeQuery) ([]domain.Home, error)
+	GetAll(context.Context, pagination.Query) ([]domain.Home, error)
 	GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error)
 }
 type Handler struct {
@@ -24,7 +24,7 @@ func New(service service) *Handler {
 }
 
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
-	query, err := parseHomeQuery(r)
+	query, err := pagination.ParseQuery(r)
 	if err != nil {
 		// todo: алерты на ошибки, подумать отдельно
 		http.Error(w, err.Error(), http.StatusBadRequest)

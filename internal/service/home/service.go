@@ -27,7 +27,7 @@ func New(repository repository, bookingRepo bookingRepository) *Service {
 	}
 }
 
-func (s *Service) GetAll(ctx context.Context, query pagination.HomeQuery) ([]domain.Home, error) {
+func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.Home, error) {
 	return s.repository.GetAll(ctx, query.Page, query.Limit)
 }
 

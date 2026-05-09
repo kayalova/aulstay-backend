@@ -23,3 +23,16 @@ type Booking struct {
 	CreatedAt  time.Time
 	UpdatedAt  *time.Time
 }
+
+type BookingSummary struct {
+	ID         string
+	HomeTitle  string
+	GuestName  string
+	GuestPhone string
+	GuestCount int
+	CheckIn    time.Time
+	CheckOut   time.Time
+	TotalPrice float64
+	Status     string
+	CreatedAt  time.Time
+}

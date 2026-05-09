@@ -2,6 +2,7 @@ package booking
 
 import (
 	"aulstay/internal/domain"
+	"aulstay/internal/pagination"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 
 type service interface {
 	Create(context.Context, domain.Booking) (string, error)
+	GetAll(context.Context, pagination.Query) ([]domain.BookingSummary, error)
 }
 
 type Handler struct {
@@ -22,7 +24,21 @@ func New(service service) *Handler {
 }
 
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
+	query, err := pagination.ParseQuery(r)
+	if err != nil {
+		// todo: алерты на ошибки, подумать отдельно
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
+	bookings, err := h.service.GetAll(r.Context(), query) // todo err
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(bookings)
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {

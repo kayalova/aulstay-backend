@@ -2,6 +2,7 @@ package booking
 
 import (
 	"aulstay/internal/domain"
+	"aulstay/internal/pagination"
 	repo "aulstay/internal/repository"
 	"context"
 	"errors"
@@ -20,9 +21,10 @@ type homeRepository interface {
 }
 
 type repository interface {
+	LockHome(ctx context.Context, db repo.DB, homeID string) error
 	HasOverlapDates(ctx context.Context, tx repo.DB, homeID string, from, to time.Time) (bool, error)
 	Create(ctx context.Context, db repo.DB, b domain.Booking) (string, error)
-	LockHome(ctx context.Context, db repo.DB, homeID string) error
+	GetAll(ctx context.Context, page, limit int) ([]domain.BookingSummary, error)
 }
 
 func New(
@@ -74,5 +76,11 @@ func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, e
 		// todo: добавить лог и алерт
 		return "", err
 	}
+
+	_ = tx.Commit(ctx) // todo
 	return id, err
+}
+
+func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.BookingSummary, error) {
+	return s.repository.GetAll(ctx, query.Page, query.Limit)
 }
