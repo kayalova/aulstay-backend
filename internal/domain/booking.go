@@ -6,3 +6,20 @@ type BookedPeriod struct {
 	CheckIn  time.Time
 	CheckOut time.Time
 }
+
+type Booking struct {
+	ID         string
+	HomeID     string
+	GuestName  string
+	GuestPhone string
+	GuestEmail string
+	GuestCount int
+	CheckIn    time.Time
+	CheckOut   time.Time
+	Comment    *string
+	TotalPrice float64
+	Status     string
+	AdminNotes *string
+	CreatedAt  time.Time
+	UpdatedAt  *time.Time
+}

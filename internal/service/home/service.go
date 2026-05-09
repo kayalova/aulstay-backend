@@ -9,7 +9,7 @@ import (
 
 type repository interface {
 	GetAll(ctx context.Context, page int, limit int) ([]domain.Home, error)
-	GetOne(ctx context.Context, id string) (domain.Home, error)
+	GetOne(ctx context.Context, id string) (*domain.Home, error)
 }
 type bookingRepository interface {
 	GetBookedDates(ctx context.Context, homeID string, from, to time.Time) ([]domain.BookedPeriod, error)
@@ -37,8 +37,12 @@ func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (do
 		return domain.Home{}, nil, err
 	}
 
+	if home == nil {
+		return domain.Home{}, nil, domain.ErrHomeNotFound
+	}
+
 	if !withCalendar {
-		return home, nil, nil
+		return *home, nil, nil
 	}
 
 	// по дефолту ищем брони для текущего месяца
@@ -51,5 +55,5 @@ func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (do
 		return domain.Home{}, nil, err
 	}
 
-	return home, periods, nil
+	return *home, periods, nil
 }

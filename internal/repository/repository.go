@@ -12,3 +12,8 @@ type DB interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
+
+type Pool interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	DB
+}

@@ -15,6 +15,7 @@ import (
 	homeHandler "aulstay/internal/handler/home"
 	bookingRepo "aulstay/internal/repository/booking"
 	homeRepo "aulstay/internal/repository/home"
+	bookingService "aulstay/internal/service/booking"
 	homeService "aulstay/internal/service/home"
 
 	"github.com/go-chi/chi/v5"
@@ -66,14 +67,17 @@ func run() error {
 		log.Println("Error while close goose connection:", err.Error())
 	}
 
+	// pool.BeginTx(ctx context.Context, txOptions pgx.TxOptions)
+
 	// создаем ручки, репозитории, сервисы
 	homeRepository := homeRepo.New(pool)
 	bookingRepository := bookingRepo.New(pool)
 
 	homeServ := homeService.New(homeRepository, bookingRepository)
+	bookingServ := bookingService.New(pool, bookingRepository, homeRepository)
 
 	homeHandle := homeHandler.New(homeServ)
-	bookingHandle := bookingHandler.New(nil) // todo
+	bookingHandle := bookingHandler.New(bookingServ) // todo
 
 	router := chi.NewRouter()
 	router.Route("/api/v1", func(r chi.Router) {

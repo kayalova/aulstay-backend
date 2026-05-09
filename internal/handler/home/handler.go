@@ -6,11 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 )
 
 type service interface {
@@ -28,7 +26,7 @@ func New(service service) *Handler {
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query, err := parseHomeQuery(r)
 	if err != nil {
-		fmt.Println("err") // todo: алерты на ошибки, подумать отдельно
+		// todo: алерты на ошибки, подумать отдельно
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -51,9 +49,10 @@ func (h *Handler) GetOne(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	calendar := r.URL.Query().Get("withCalendar")
 
-	home, periods, err := h.service.GetById(r.Context(), id, calendar != "")
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.Error(w, "home not found", http.StatusNotFound)
+	home, periods, err := h.service.GetById(r.Context(), id, calendar == "true")
+
+	if errors.Is(err, domain.ErrHomeNotFound) {
+		http.Error(w, "internal server error", http.StatusNotFound)
 		return
 	}
 

@@ -4,6 +4,9 @@ import (
 	"aulstay/internal/domain"
 	repo "aulstay/internal/repository"
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type repository struct {
@@ -51,7 +54,7 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 	return homes, nil
 }
 
-func (r *repository) GetOne(ctx context.Context, id string) (domain.Home, error) {
+func (r *repository) GetOne(ctx context.Context, id string) (*domain.Home, error) {
 	var h domain.Home
 	err := r.db.QueryRow(ctx, `
 		SELECT id, host_name, host_phone, title, description, district, village,
@@ -63,9 +66,15 @@ func (r *repository) GetOne(ctx context.Context, id string) (domain.Home, error)
 		&h.District, &h.Village, &h.PricePerNight, &h.MaxGuests,
 		&h.Amenities, &h.Photos, &h.IsActive, &h.CreatedAt, &h.UpdatedAt,
 	)
-	if err != nil {
-		return domain.Home{}, err
+
+	// домик не найден — не ошибка
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
 	}
 
-	return h, nil
+	if err != nil {
+		return nil, err
+	}
+
+	return &h, nil
 }

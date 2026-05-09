@@ -1,8 +1,17 @@
 package booking
 
-import "net/http"
+import (
+	"aulstay/internal/domain"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+)
 
-type service interface{}
+type service interface {
+	Create(context.Context, domain.Booking) (string, error)
+}
 
 type Handler struct {
 	service service
@@ -17,7 +26,48 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	var req CreateBookingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if err := validateCreate(req); err != nil {
+		http.Error(w, "Validation err:"+err.Error(), http.StatusBadRequest)
+		return
+	}
 
+	checkIn, _ := time.Parse("2006-01-02", req.CheckIn)
+	checkOut, _ := time.Parse("2006-01-02", req.CheckOut)
+
+	booking := domain.Booking{
+		HomeID:     req.HomeID,
+		GuestName:  req.GuestName,
+		GuestPhone: req.GuestPhone,
+		GuestEmail: req.GuestEmail,
+		GuestCount: req.GuestCount,
+		CheckIn:    checkIn,
+		CheckOut:   checkOut,
+		Comment:    req.Comment,
+	}
+
+	_, err := h.service.Create(r.Context(), booking)
+
+	if errors.Is(err, domain.ErrHomeNotFound) { // todo: подумать
+		http.Error(w, "К сожалению, домик не найден.", http.StatusNotFound)
+		return
+	}
+
+	if errors.Is(err, domain.ErrDatesUnavailable) {
+		http.Error(w, "Домик уже забронирован на эти даты.", http.StatusConflict)
+		return
+	}
+
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
 }
 
 func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
