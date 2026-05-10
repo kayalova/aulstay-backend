@@ -2,11 +2,13 @@ package home
 
 import (
 	"aulstay/internal/domain"
+	"aulstay/internal/handler"
 	"aulstay/internal/pagination"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -14,6 +16,7 @@ import (
 type service interface {
 	GetAll(context.Context, pagination.Query) ([]domain.Home, error)
 	GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error)
+	Calendar(ctx context.Context, id string, from, to time.Time) ([]domain.BookedPeriod, error)
 }
 type Handler struct {
 	service service
@@ -31,11 +34,12 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	homes, err := h.service.GetAll(r.Context(), query) // todo err
+	homes, err := h.service.GetAll(r.Context(), query)
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
+
 	items := make([]GetAllResponseItem, len(homes))
 	for i, h := range homes {
 		items[i] = toListItem(h)
@@ -52,12 +56,12 @@ func (h *Handler) GetOne(w http.ResponseWriter, r *http.Request) {
 	home, periods, err := h.service.GetById(r.Context(), id, calendar == "true")
 
 	if errors.Is(err, domain.ErrHomeNotFound) {
-		http.Error(w, "internal server error", http.StatusNotFound)
+		handler.JSONError(w, domain.ErrHomeNotFound.Error(), http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -70,7 +74,34 @@ func (h *Handler) CreateOne(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Calendar(w http.ResponseWriter, r *http.Request) {
+	from, to, err := validateCalendarQuery(r.URL.Query())
+	id := chi.URLParam(r, "id")
+	if id == "" {
+		handler.JSONError(w, "home id is required", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		if errors.Is(err, ErrPastDate) || errors.Is(err, ErrDateRange) || errors.Is(err, ErrWrongDates) {
+			handler.JSONError(w, err.Error(), http.StatusBadRequest)
+		} else {
+			handler.JSONError(w, "Неверный формат даты, используйте YYYY-MM-DD", http.StatusBadRequest)
+		}
+		return
+	}
 
+	periods, err := h.service.Calendar(r.Context(), id, from, to)
+	if errors.Is(err, domain.ErrHomeNotFound) {
+		handler.JSONError(w, "К сожалению, домик не найден.", http.StatusNotFound)
+		return
+	}
+
+	if err != nil {
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(toCalendar(id, periods))
 }
 
 func toListItem(home domain.Home) GetAllResponseItem {
@@ -85,6 +116,18 @@ func toListItem(home domain.Home) GetAllResponseItem {
 		Amenities:     home.Amenities,
 		Photos:        home.Photos,
 	}
+}
+
+func toCalendar(id string, periods []domain.BookedPeriod) CalendarResponse {
+	periodsJSON := make([]BookedPeriod, len(periods))
+	for i, p := range periods {
+		periodsJSON[i] = BookedPeriod{
+			CheckIn:  p.CheckIn.Format("2006-01-02"),
+			CheckOut: p.CheckOut.Format("2006-01-02"),
+		}
+	}
+
+	return CalendarResponse{ID: id, BookedPeriods: periodsJSON}
 }
 
 func toDetail(home domain.Home, periods []domain.BookedPeriod) GetOneResponse {

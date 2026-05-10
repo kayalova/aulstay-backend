@@ -17,6 +17,7 @@ import (
 	homeRepo "aulstay/internal/repository/home"
 	bookingService "aulstay/internal/service/booking"
 	homeService "aulstay/internal/service/home"
+	"aulstay/middleware"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,7 +32,10 @@ func run() error {
 		return fmt.Errorf("Error while reading .env: %w", err)
 	}
 
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
 
 	ctx := context.Background()
 
@@ -91,7 +95,7 @@ func run() error {
 	})
 
 	router.Route("/admin/v1", func(r chi.Router) {
-		// r.Use() // check header
+		r.Use(middleware.AdminAuth(cfg.AdminAPIKey))
 		r.Post("/homes", homeHandle.CreateOne)
 		r.Get("/bookings", bookingHandle.GetAll)
 		r.Post("/bookings/{id}/confirm", bookingHandle.Confirm)

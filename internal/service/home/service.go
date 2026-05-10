@@ -57,3 +57,15 @@ func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (do
 
 	return *home, periods, nil
 }
+
+func (s *Service) Calendar(ctx context.Context, id string, from, to time.Time) ([]domain.BookedPeriod, error) {
+	home, err := s.repository.GetOne(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if home == nil {
+		return nil, domain.ErrHomeNotFound
+	}
+
+	return s.bookingRepository.GetBookedDates(ctx, id, from, to)
+}

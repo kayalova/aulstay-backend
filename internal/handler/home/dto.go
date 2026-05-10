@@ -18,7 +18,7 @@ type GetOneResponse struct {
 	BookedPeriods []BookedPeriod `json:"booked_periods"`
 }
 
-type GetAllResponseItem struct {
+type GetAllResponseItem struct { // todo почему в названии item
 	ID            string   `json:"id"`
 	Title         string   `json:"title"`
 	Description   *string  `json:"description"`
@@ -28,4 +28,9 @@ type GetAllResponseItem struct {
 	MaxGuests     int      `json:"max_guests"`
 	Amenities     []string `json:"amenities"`
 	Photos        []string `json:"photos"`
+}
+
+type CalendarResponse struct {
+	ID            string         `json:"id"`
+	BookedPeriods []BookedPeriod `json:"booked_periods"`
 }

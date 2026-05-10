@@ -2,6 +2,7 @@ package booking
 
 import (
 	"aulstay/internal/domain"
+	"aulstay/internal/handler"
 	"aulstay/internal/pagination"
 	"context"
 	"encoding/json"
@@ -27,13 +28,13 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query, err := pagination.ParseQuery(r)
 	if err != nil {
 		// todo: алерты на ошибки, подумать отдельно
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		handler.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	bookings, err := h.service.GetAll(r.Context(), query) // todo err
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -44,11 +45,11 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateBookingRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		handler.JSONError(w, "invalid json", http.StatusBadRequest)
 		return
 	}
 	if err := validateCreate(req); err != nil {
-		http.Error(w, "Validation err:"+err.Error(), http.StatusBadRequest)
+		handler.JSONError(w, "Validation err:"+err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -69,17 +70,17 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	_, err := h.service.Create(r.Context(), booking)
 
 	if errors.Is(err, domain.ErrHomeNotFound) { // todo: подумать
-		http.Error(w, "К сожалению, домик не найден.", http.StatusNotFound)
+		handler.JSONError(w, "К сожалению, домик не найден.", http.StatusNotFound)
 		return
 	}
 
 	if errors.Is(err, domain.ErrDatesUnavailable) {
-		http.Error(w, "Домик уже забронирован на эти даты.", http.StatusConflict)
+		handler.JSONError(w, "Домик уже забронирован на эти даты.", http.StatusConflict)
 		return
 	}
 
 	if err != nil {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
 
