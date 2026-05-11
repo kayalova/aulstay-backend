@@ -10,6 +10,9 @@ import (
 	"syscall"
 	"time"
 
+	chimw "github.com/go-chi/chi/v5/middleware"
+
+	"aulstay/internal/client"
 	"aulstay/internal/config"
 	bookingHandler "aulstay/internal/handler/booking"
 	homeHandler "aulstay/internal/handler/home"
@@ -71,19 +74,19 @@ func run() error {
 		log.Println("Error while close goose connection:", err.Error())
 	}
 
-	// pool.BeginTx(ctx context.Context, txOptions pgx.TxOptions)
-
 	// создаем ручки, репозитории, сервисы
 	homeRepository := homeRepo.New(pool)
 	bookingRepository := bookingRepo.New(pool)
 
+	tgClient := client.NewTelegramClient(cfg.TelegramToken, cfg.TelegramChatID)
 	homeServ := homeService.New(homeRepository, bookingRepository)
-	bookingServ := bookingService.New(pool, bookingRepository, homeRepository)
+	bookingServ := bookingService.New(pool, bookingRepository, homeRepository, tgClient)
 
 	homeHandle := homeHandler.New(homeServ)
-	bookingHandle := bookingHandler.New(bookingServ) // todo
+	bookingHandle := bookingHandler.New(bookingServ)
 
 	router := chi.NewRouter()
+	router.Use(chimw.Timeout(40 * time.Second)) // todo: подумать над значениями
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Route("/homes", func(r chi.Router) {
 			r.Get("/", homeHandle.GetAll)
@@ -109,7 +112,7 @@ func run() error {
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second, // по сути nginx решает проблему, но пусть будет
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      30 * time.Second, // обрубает соединение с клиентом, todo: подумать еще над значением
 		IdleTimeout:       60 * time.Second,
 	}
 

@@ -7,12 +7,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 )
 
 type Service struct {
 	repository     repository
 	homeRepository homeRepository
+	notifier       notifier
 	pool           repo.Pool
 }
 
@@ -27,14 +29,20 @@ type repository interface {
 	GetAll(ctx context.Context, page, limit int) ([]domain.BookingSummary, error)
 }
 
+type notifier interface {
+	NewBooking(context.Context, domain.Booking, domain.Home) error
+}
+
 func New(
 	pool repo.Pool,
 	repository repository,
 	homeRepo homeRepository,
+	notifier notifier,
 ) *Service {
 	return &Service{
 		repository:     repository,
 		homeRepository: homeRepo,
+		notifier:       notifier,
 		pool:           pool,
 	}
 }
@@ -77,8 +85,23 @@ func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, e
 		return "", err
 	}
 
-	_ = tx.Commit(ctx) // todo
-	return id, err
+	err = tx.Commit(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	go func() { // когда появится нагрузка реализуем transactional outbox
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
+		defer cancel()
+
+		err := s.notifier.NewBooking(ctx, booking, *home)
+		if err != nil {
+			// todo: логи
+			log.Println("telegram notification failed:", err)
+		}
+	}()
+
+	return id, nil
 }
 
 func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.BookingSummary, error) {

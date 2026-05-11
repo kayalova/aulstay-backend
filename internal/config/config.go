@@ -6,16 +6,20 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DatabaseURL string
-	AdminAPIKey string
+	Port           string
+	DatabaseURL    string
+	AdminAPIKey    string
+	TelegramToken  string
+	TelegramChatID string
 }
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:        os.Getenv("PORT"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		AdminAPIKey: os.Getenv("ADMIN_API_KEY"),
+		Port:           os.Getenv("PORT"),
+		DatabaseURL:    os.Getenv("DATABASE_URL"),
+		AdminAPIKey:    os.Getenv("ADMIN_API_KEY"),
+		TelegramToken:  os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TelegramChatID: os.Getenv("TELEGRAM_CHAT_ID"),
 	}
 
 	if cfg.Port == "" {
@@ -26,6 +30,14 @@ func Load() (*Config, error) {
 	}
 	if cfg.AdminAPIKey == "" {
 		return nil, fmt.Errorf("ADMIN_API_KEY is required")
+	}
+
+	if cfg.TelegramChatID == "" {
+		return nil, fmt.Errorf("TELEGRAM_CHAT_ID is required")
+	}
+
+	if cfg.TelegramToken == "" {
+		return nil, fmt.Errorf("TELEGRAM_BOT_TOKEN is required")
 	}
 
 	return cfg, nil

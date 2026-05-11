@@ -1,0 +1,78 @@
+package client
+
+import (
+	"aulstay/internal/domain"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+)
+
+type TelegramClient struct {
+	token  string
+	chatID string
+	http   *http.Client // todo: хранить ли в структуре или использовать http.DefaultClient
+}
+
+func NewTelegramClient(token, chatID string) *TelegramClient {
+	return &TelegramClient{
+		token:  token,
+		chatID: chatID,
+		http:   &http.Client{}, // todo: подумать нужен ли нам тут таймаут
+	}
+}
+
+func (t *TelegramClient) NewBooking(ctx context.Context, booking domain.Booking, home domain.Home) error {
+	text := fmt.Sprintf(
+		"🏠 Новое бронирование!\n\n"+
+			"Хозяин: %s, %s\n"+
+			"Домик: %s (%s, %s)\n"+
+			"Гость: %s\n"+
+			"Телефон: %s\n"+
+			"Email: %s\n"+
+			"Даты: %s — %s\n"+
+			"Гостей: %d\n"+
+			"Сумма: %.0f ₽",
+		home.HostName, home.HostPhone,
+		home.Title, home.District, home.Village,
+		booking.GuestName,
+		booking.GuestPhone,
+		booking.GuestEmail,
+		booking.CheckIn.Format("02.01.2006"),
+		booking.CheckOut.Format("02.01.2006"),
+		booking.GuestCount,
+		booking.TotalPrice,
+	)
+	return t.send(ctx, text)
+}
+
+func (t *TelegramClient) send(ctx context.Context, text string) error {
+	body, _ := json.Marshal(map[string]string{
+		"chat_id": t.chatID,
+		"text":    text,
+	})
+
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", t.token)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		// todo: логировать выше
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := t.http.Do(req)
+	if err != nil {
+		return err
+	}
+
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("telegram api error: status %d", resp.StatusCode)
+	}
+
+	return nil
+}

@@ -49,7 +49,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validateCreate(req); err != nil {
-		handler.JSONError(w, "Validation err:"+err.Error(), http.StatusBadRequest)
+		handler.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 

@@ -10,48 +10,53 @@ import (
 // todo: на будущее собрать все ошибки сразу
 func validateCreate(req CreateBookingRequest) error {
 	if req.HomeID == "" {
-		return errors.New("home_id is required")
+		return errors.New("Укажите id домика")
 	}
 
 	if _, err := uuid.Parse(req.HomeID); err != nil {
-		return errors.New("home_id is invalid")
+		return errors.New("Неверный формат id домика")
 	}
 
 	if req.GuestName == "" {
-		return errors.New("guest_name is required")
+		return errors.New("Укажите ваше имя")
 	}
 	if req.GuestPhone == "" {
-		return errors.New("guest_phone is required")
+		return errors.New("Укажите ваш номер телефона")
 	}
 
 	if req.GuestEmail == "" {
-		return errors.New("guest_email is required")
+		return errors.New("Укажите ваш email")
 	}
 
 	if req.GuestCount == 0 {
-		return errors.New("guest_count must be greater than 0")
+		return errors.New("Укажите количество гостей")
 	}
 
 	if req.CheckIn == "" {
-		return errors.New("check_in is required")
+		return errors.New("Укажите дату заезда")
 	}
 
 	if req.CheckOut == "" {
-		return errors.New("check_out is required")
+		return errors.New("Укажите дату выезда")
 	}
 
 	checkIn, err := time.Parse("2006-01-02", req.CheckIn)
 	if err != nil {
-		return errors.New("check_in must be in format YYYY-MM-DD")
+		return errors.New("Неверный формат даты заезда, используйте ГГГГ-ММ-ДД")
 	}
 
 	checkOut, err := time.Parse("2006-01-02", req.CheckOut)
 	if err != nil {
-		return errors.New("check_out must be in format YYYY-MM-DD")
+		return errors.New("Неверный формат даты выезда, используйте ГГГГ-ММ-ДД")
 	}
 
 	if !checkOut.After(checkIn) {
-		return errors.New("check_out must be after check_in")
+		return errors.New("Дата выезда должна быть позже даты заезда")
+	}
+
+	maxCheckOut := checkIn.AddDate(0, 2, 0)
+	if checkOut.After(maxCheckOut) {
+		return errors.New("Максимальный срок бронирования — 2 месяца")
 	}
 
 	return nil
