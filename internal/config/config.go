@@ -11,6 +11,7 @@ type Config struct {
 	AdminAPIKey    string
 	TelegramToken  string
 	TelegramChatID string
+	LogLevel       string
 }
 
 func Load() (*Config, error) {
@@ -20,6 +21,7 @@ func Load() (*Config, error) {
 		AdminAPIKey:    os.Getenv("ADMIN_API_KEY"),
 		TelegramToken:  os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID: os.Getenv("TELEGRAM_CHAT_ID"),
+		LogLevel:       os.Getenv("LOG_LEVEL"),
 	}
 
 	if cfg.Port == "" {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -27,15 +28,19 @@ func New(service service) *Handler {
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query, err := pagination.ParseQuery(r)
 	if err != nil {
-		// todo: алерты на ошибки, подумать отдельно
 		handler.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	bookings, err := h.service.GetAll(r.Context(), query) // todo err
+	bookings, err := h.service.GetAll(r.Context(), query)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to get bookings", "error", err)
 		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
+	}
+
+	if bookings == nil {
+		bookings = []domain.BookingSummary{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -45,7 +50,7 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateBookingRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.JSONError(w, "invalid json", http.StatusBadRequest)
+		handler.JSONError(w, "Некорректный формат запроса", http.StatusBadRequest)
 		return
 	}
 	if err := validateCreate(req); err != nil {
@@ -69,7 +74,8 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 
 	_, err := h.service.Create(r.Context(), booking)
 
-	if errors.Is(err, domain.ErrHomeNotFound) { // todo: подумать
+	if errors.Is(err, domain.ErrHomeNotFound) {
+		slog.WarnContext(r.Context(), "attempt to create booking for missing home", "home_id", req.HomeID)
 		handler.JSONError(w, "К сожалению, домик не найден.", http.StatusNotFound)
 		return
 	}
@@ -80,6 +86,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
+		slog.ErrorContext(r.Context(), "booking creation failed", "error", err)
 		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}

@@ -6,7 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
+	"time"
 )
 
 type TelegramClient struct {
@@ -71,8 +74,17 @@ func (t *TelegramClient) send(ctx context.Context, text string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("telegram api error: status %d", resp.StatusCode)
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("telegram api error: status %d, body: %s", resp.StatusCode, body)
 	}
 
 	return nil
+}
+
+func (t *TelegramClient) Alert(ctx context.Context, msg string) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second*15)
+	defer cancel()
+	if err := t.send(ctx, "🚨 ERROR: "+msg); err != nil {
+		log.Println("alert send failed:", err)
+	}
 }

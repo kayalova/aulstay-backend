@@ -30,7 +30,7 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query, err := pagination.ParseQuery(r)
 	if err != nil {
 		// todo: алерты на ошибки, подумать отдельно
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		handler.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 

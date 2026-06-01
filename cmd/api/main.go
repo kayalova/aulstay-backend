@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,11 +17,12 @@ import (
 	"aulstay/internal/config"
 	bookingHandler "aulstay/internal/handler/booking"
 	homeHandler "aulstay/internal/handler/home"
+	"aulstay/internal/logger"
+	"aulstay/internal/middleware"
 	bookingRepo "aulstay/internal/repository/booking"
 	homeRepo "aulstay/internal/repository/home"
 	bookingService "aulstay/internal/service/booking"
 	homeService "aulstay/internal/service/home"
-	"aulstay/middleware"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,7 +42,17 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
-	ctx := context.Background()
+	// создаем клиент тг для отправки алертов
+	tgClient := client.NewTelegramClient(cfg.TelegramToken, cfg.TelegramChatID)
+
+	// настраиваем логгер
+	level := logger.ParseLevel(cfg.LogLevel)
+	inner := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: level,
+	})
+	alertHandler := logger.NewAlertHandler(inner, tgClient.Alert)
+	contextHandler := logger.NewContextHandler(alertHandler)
+	slog.SetDefault(slog.New(contextHandler))
 
 	// настраиваем коннекты к бд
 	dbConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL)
@@ -52,6 +64,7 @@ func run() error {
 	dbConfig.MinConns = 2
 	dbConfig.HealthCheckPeriod = time.Minute * 5
 
+	ctx := context.Background()
 	pool, err := pgxpool.NewWithConfig(ctx, dbConfig)
 	if err != nil {
 		return fmt.Errorf("Error while connecting to database: %w", err)
@@ -78,7 +91,6 @@ func run() error {
 	homeRepository := homeRepo.New(pool)
 	bookingRepository := bookingRepo.New(pool)
 
-	tgClient := client.NewTelegramClient(cfg.TelegramToken, cfg.TelegramChatID)
 	homeServ := homeService.New(homeRepository, bookingRepository)
 	bookingServ := bookingService.New(pool, bookingRepository, homeRepository, tgClient)
 
@@ -86,7 +98,8 @@ func run() error {
 	bookingHandle := bookingHandler.New(bookingServ)
 
 	router := chi.NewRouter()
-	router.Use(chimw.Timeout(40 * time.Second)) // todo: подумать над значениями
+	router.Use(chimw.Timeout(40 * time.Second)) // таймаут обработки запроса, todo: подумать над значениями
+	router.Use(middleware.RequestLogger)
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Route("/homes", func(r chi.Router) {
 			r.Get("/", homeHandle.GetAll)
