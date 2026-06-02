@@ -10,11 +10,16 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type service interface {
 	Create(context.Context, domain.Booking) (string, error)
 	GetAll(context.Context, pagination.Query) ([]domain.BookingSummary, error)
+	Complete(context.Context, string) error
+	Confirm(context.Context, string) error
+	Cancel(context.Context, string) error
 }
 
 type Handler struct {
@@ -95,13 +100,71 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
 
+	err := h.service.Cancel(r.Context(), id)
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		handler.JSONError(w, "Бронирование не найдено", http.StatusNotFound)
+		return
+	}
+
+	if errors.Is(err, domain.ErrInvalidBookingStatusTransition) {
+		handler.JSONError(w, "Невозможно отменить бронирование в текущем статусе", http.StatusConflict)
+		return
+	}
+
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cancel booking failed", "error", err, "booking_id", id)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
 
+	err := h.service.Confirm(r.Context(), id)
+
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		handler.JSONError(w, "Бронирование не найдено", http.StatusNotFound)
+		return
+	}
+
+	if errors.Is(err, domain.ErrInvalidBookingStatusTransition) {
+		handler.JSONError(w, "Невозможно подтвердить бронирование в текущем статусе", http.StatusConflict)
+		return
+	}
+
+	if err != nil {
+		slog.ErrorContext(r.Context(), "confirm booking failed", "error", err, "booking_id", id)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *Handler) Complete(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
 
+	err := h.service.Complete(r.Context(), id)
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		handler.JSONError(w, "Бронирование не найдено", http.StatusNotFound)
+		return
+	}
+
+	if errors.Is(err, domain.ErrInvalidBookingStatusTransition) {
+		handler.JSONError(w, "Невозможно завершить бронирование в текущем статусе", http.StatusConflict)
+		return
+	}
+
+	if err != nil {
+		slog.ErrorContext(r.Context(), "completing booking failed", "error", err, "booking_id", id)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 }

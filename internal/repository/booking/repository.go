@@ -4,7 +4,10 @@ import (
 	"aulstay/internal/domain"
 	repo "aulstay/internal/repository"
 	"context"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type repository struct {
@@ -39,7 +42,7 @@ func (r *repository) GetBookedDates(ctx context.Context, homeID string, from, to
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err // todo: везде добавить алерты и логи
+		return nil, err
 	}
 
 	return periods, nil
@@ -121,4 +124,31 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 	}
 
 	return bookings, nil
+}
+
+func (r *repository) UpdateStatus(ctx context.Context, id, currentStatus, newStatus string) error {
+	result, err := r.db.Exec(ctx,
+		`UPDATE bookings SET status = $1, updated_at = now() WHERE id = $2 AND status = $3`,
+		newStatus, id, currentStatus)
+
+	if err != nil {
+		return err
+	}
+
+	if result.RowsAffected() == 0 {
+		return domain.ErrNoRowsUpdated
+	}
+
+	return nil
+}
+
+func (r *repository) GetStatus(ctx context.Context, id string) (string, error) {
+	var status string
+	err := r.db.QueryRow(ctx, `select status from bookings where id=$1`, id).Scan(&status)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", domain.ErrBookingNotFound
+	}
+
+	return status, err
 }

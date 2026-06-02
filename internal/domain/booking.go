@@ -36,3 +36,8 @@ type BookingSummary struct {
 	Status     string
 	CreatedAt  time.Time
 }
+
+const StatusConfirmed = "confirmed"
+const StatusCompleted = "completed"
+const StatusCanceled = "canceled"
+const StatusPending = "pending"

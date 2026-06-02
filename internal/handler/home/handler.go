@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -29,13 +30,13 @@ func New(service service) *Handler {
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query, err := pagination.ParseQuery(r)
 	if err != nil {
-		// todo: алерты на ошибки, подумать отдельно
 		handler.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	homes, err := h.service.GetAll(r.Context(), query)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "getting all homes failed", "error", err)
 		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -56,11 +57,13 @@ func (h *Handler) GetOne(w http.ResponseWriter, r *http.Request) {
 	home, periods, err := h.service.GetById(r.Context(), id, calendar == "true")
 
 	if errors.Is(err, domain.ErrHomeNotFound) {
-		handler.JSONError(w, domain.ErrHomeNotFound.Error(), http.StatusNotFound)
+		slog.WarnContext(r.Context(), "attempt to get missing home", "home_id", id)
+		handler.JSONError(w, "К сожалению, домик не найден.", http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
+		slog.ErrorContext(r.Context(), "getting home failed", "error", err)
 		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -77,7 +80,7 @@ func (h *Handler) Calendar(w http.ResponseWriter, r *http.Request) {
 	from, to, err := validateCalendarQuery(r.URL.Query())
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		handler.JSONError(w, "home id is required", http.StatusBadRequest)
+		handler.JSONError(w, "ID домика обязателен", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
@@ -91,11 +94,13 @@ func (h *Handler) Calendar(w http.ResponseWriter, r *http.Request) {
 
 	periods, err := h.service.Calendar(r.Context(), id, from, to)
 	if errors.Is(err, domain.ErrHomeNotFound) {
+		slog.WarnContext(r.Context(), "attempt to get calendar for missing home", "home_id", id)
 		handler.JSONError(w, "К сожалению, домик не найден.", http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
+		slog.ErrorContext(r.Context(), "getting calendar for home failed", "error", err)
 		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
 		return
 	}

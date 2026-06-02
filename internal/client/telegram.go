@@ -59,8 +59,7 @@ func (t *TelegramClient) send(ctx context.Context, text string) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", t.token)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		// todo: логировать выше
+	if err != nil { // логировать выше - в месте вызова
 		return err
 	}
 

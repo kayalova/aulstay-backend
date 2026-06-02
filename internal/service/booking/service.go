@@ -6,6 +6,7 @@ import (
 	"aulstay/internal/pagination"
 	repo "aulstay/internal/repository"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -27,6 +28,8 @@ type repository interface {
 	HasOverlapDates(ctx context.Context, tx repo.DB, homeID string, from, to time.Time) (bool, error)
 	Create(ctx context.Context, db repo.DB, b domain.Booking) (string, error)
 	GetAll(ctx context.Context, page, limit int) ([]domain.BookingSummary, error)
+	UpdateStatus(ctx context.Context, id, curentStatus, newStatus string) error
+	GetStatus(ctx context.Context, id string) (string, error)
 }
 
 type notifier interface {
@@ -105,4 +108,102 @@ func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, e
 
 func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.BookingSummary, error) {
 	return s.repository.GetAll(ctx, query.Page, query.Limit)
+}
+
+func (s *Service) Complete(ctx context.Context, id string) error {
+	err := s.repository.UpdateStatus(ctx, id, domain.StatusConfirmed, domain.StatusCompleted)
+	if err == nil {
+		return nil
+	}
+
+	// ошибка бд
+	if !errors.Is(err, domain.ErrNoRowsUpdated) {
+		return fmt.Errorf("failed to complete booking: %w", err)
+	}
+
+	status, err := s.repository.GetStatus(ctx, id)
+
+	// бронирование не найдено
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		return domain.ErrBookingNotFound
+	}
+
+	// ошибка бд
+	if err != nil {
+		return fmt.Errorf("failed to get booking status: %w", err)
+	}
+
+	slog.WarnContext(ctx, "invalid status transition",
+		"booking_id", id,
+		"current_status", status,
+		"target_status", domain.StatusCompleted,
+	)
+
+	return domain.ErrInvalidBookingStatusTransition
+}
+
+func (s *Service) Cancel(ctx context.Context, id string) error {
+	err := s.repository.UpdateStatus(ctx, id, domain.StatusPending, domain.StatusCanceled)
+	if err == nil {
+		return nil
+	}
+
+	// ошибка бд
+	if !errors.Is(err, domain.ErrNoRowsUpdated) {
+		return fmt.Errorf("failed to cancel booking: %w", err)
+	}
+
+	status, err := s.repository.GetStatus(ctx, id)
+
+	// бронирование не найдено
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		return domain.ErrBookingNotFound
+	}
+
+	// ошибка бд
+	if err != nil {
+		return fmt.Errorf("failed to get booking status: %w", err)
+	}
+
+	slog.WarnContext(ctx, "invalid status transition",
+		"booking_id", id,
+		"current_status", status,
+		"target_status", domain.StatusCanceled,
+	)
+
+	return domain.ErrInvalidBookingStatusTransition
+}
+
+func (s *Service) Confirm(ctx context.Context, id string) error {
+	err := s.repository.UpdateStatus(ctx, id, domain.StatusPending, domain.StatusConfirmed)
+
+	if err == nil {
+		// todo: отправить письмо туристу на почту
+		return nil
+	}
+
+	// ошибка бд
+	if !errors.Is(err, domain.ErrNoRowsUpdated) {
+		return fmt.Errorf("failed to confirm booking: %w", err)
+	}
+
+	status, err := s.repository.GetStatus(ctx, id)
+
+	// бронирование не найдено
+	if errors.Is(err, domain.ErrBookingNotFound) {
+		return domain.ErrBookingNotFound
+	}
+
+	// ошибка бд
+	if err != nil {
+		return fmt.Errorf("failed to get booking status: %w", err)
+	}
+
+	slog.WarnContext(ctx, "invalid status transition",
+		"booking_id", id,
+		"current_status", status,
+		"target_status", domain.StatusConfirmed,
+	)
+
+	return domain.ErrInvalidBookingStatusTransition
 }

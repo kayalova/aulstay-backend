@@ -4,6 +4,7 @@ import (
 	"aulstay/internal/domain"
 	"aulstay/internal/pagination"
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -34,7 +35,7 @@ func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.
 func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error) {
 	home, err := s.repository.GetOne(ctx, id)
 	if err != nil {
-		return domain.Home{}, nil, err
+		return domain.Home{}, nil, fmt.Errorf("failed to get home: %w", err)
 	}
 
 	if home == nil {
@@ -52,7 +53,7 @@ func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (do
 
 	periods, err := s.bookingRepository.GetBookedDates(ctx, id, from, to)
 	if err != nil {
-		return domain.Home{}, nil, err
+		return domain.Home{}, nil, fmt.Errorf("failed to get booked dates for home: %w", err)
 	}
 
 	return *home, periods, nil
@@ -61,7 +62,7 @@ func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (do
 func (s *Service) Calendar(ctx context.Context, id string, from, to time.Time) ([]domain.BookedPeriod, error) {
 	home, err := s.repository.GetOne(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get calendar for home: %w", err)
 	}
 	if home == nil {
 		return nil, domain.ErrHomeNotFound

@@ -1,6 +1,9 @@
 package middleware
 
-import "net/http"
+import (
+	"aulstay/internal/handler"
+	"net/http"
+)
 
 func AdminAuth(apiKey string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -8,7 +11,7 @@ func AdminAuth(apiKey string) func(http.Handler) http.Handler {
 			key := r.Header.Get("X-Admin-Api-Key")
 
 			if key == "" || key != apiKey {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				handler.JSONError(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 

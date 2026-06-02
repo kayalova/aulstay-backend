@@ -48,7 +48,7 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err // todo: везде добавить алерты и логи
+		return nil, err
 	}
 
 	return homes, nil
