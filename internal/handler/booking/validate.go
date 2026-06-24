@@ -54,6 +54,11 @@ func validateCreate(req CreateBookingRequest) error {
 		return errors.New("Дата выезда должна быть позже даты заезда")
 	}
 
+	today := time.Now().Truncate(24 * time.Hour)
+	if checkIn.Before(today) {
+		return errors.New("Дата заезда не может быть в прошлом")
+	}
+
 	maxCheckOut := checkIn.AddDate(0, 2, 0)
 	if checkOut.After(maxCheckOut) {
 		return errors.New("Максимальный срок бронирования — 2 месяца")

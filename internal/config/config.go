@@ -12,6 +12,8 @@ type Config struct {
 	TelegramToken  string
 	TelegramChatID string
 	LogLevel       string
+	ResendAPIKey   string
+	EmailFrom      string
 }
 
 func Load() (*Config, error) {
@@ -22,6 +24,8 @@ func Load() (*Config, error) {
 		TelegramToken:  os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID: os.Getenv("TELEGRAM_CHAT_ID"),
 		LogLevel:       os.Getenv("LOG_LEVEL"),
+		ResendAPIKey:   os.Getenv("RESEND_API_KEY"),
+		EmailFrom:      os.Getenv("EMAIL_FROM"),
 	}
 
 	if cfg.Port == "" {
@@ -40,6 +44,13 @@ func Load() (*Config, error) {
 
 	if cfg.TelegramToken == "" {
 		return nil, fmt.Errorf("TELEGRAM_BOT_TOKEN is required")
+	}
+
+	if cfg.ResendAPIKey == "" {
+		return nil, fmt.Errorf("RESEND_API_KEY is required")
+	}
+	if cfg.EmailFrom == "" {
+		return nil, fmt.Errorf("EMAIL_FROM is required")
 	}
 
 	return cfg, nil

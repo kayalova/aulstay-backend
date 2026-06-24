@@ -34,6 +34,7 @@ type BookingSummary struct {
 	CheckOut   time.Time
 	TotalPrice float64
 	Status     string
+	Comment    *string
 	CreatedAt  time.Time
 }
 

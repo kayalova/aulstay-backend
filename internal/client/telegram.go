@@ -36,7 +36,8 @@ func (t *TelegramClient) NewBooking(ctx context.Context, booking domain.Booking,
 			"Email: %s\n"+
 			"Даты: %s — %s\n"+
 			"Гостей: %d\n"+
-			"Сумма: %.0f ₽",
+			"Сумма: %.0f ₽\n"+
+			"Комментарий: %s",
 		home.HostName, home.HostPhone,
 		home.Title, home.District, home.Village,
 		booking.GuestName,
@@ -46,8 +47,16 @@ func (t *TelegramClient) NewBooking(ctx context.Context, booking domain.Booking,
 		booking.CheckOut.Format("02.01.2006"),
 		booking.GuestCount,
 		booking.TotalPrice,
+		commentOrDash(booking.Comment),
 	)
 	return t.send(ctx, text)
+}
+
+func commentOrDash(c *string) string {
+	if c == nil || *c == "" {
+		return "—"
+	}
+	return *c
 }
 
 func (t *TelegramClient) send(ctx context.Context, text string) error {

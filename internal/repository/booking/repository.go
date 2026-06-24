@@ -94,6 +94,7 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 	rows, err := r.db.Query(ctx, `
 		SELECT b.id, b.guest_name, b.guest_phone, b.guest_count,
 			b.check_in, b.check_out, b.total_price, b.status, b.created_at,
+			b.comment,
 			h.title as home_title
 		FROM bookings b
 		join homes h on h.id = b.home_id
@@ -111,6 +112,7 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 		err := rows.Scan(
 			&b.ID, &b.GuestName, &b.GuestPhone, &b.GuestCount,
 			&b.CheckIn, &b.CheckOut, &b.TotalPrice, &b.Status, &b.CreatedAt,
+			&b.Comment,
 			&b.HomeTitle,
 		)
 		if err != nil {
@@ -151,4 +153,31 @@ func (r *repository) GetStatus(ctx context.Context, id string) (string, error) {
 	}
 
 	return status, err
+}
+
+func (r *repository) GetByID(ctx context.Context, id string) (*domain.Booking, *domain.Home, error) {
+	var b domain.Booking
+	var h domain.Home
+
+	err := r.db.QueryRow(ctx, `
+		SELECT b.id, b.home_id, b.guest_name, b.guest_phone, b.guest_email,
+		       b.guest_count, b.check_in, b.check_out, b.total_price, b.status,
+		       h.title, h.district, h.village
+		FROM bookings b
+		JOIN homes h ON h.id = b.home_id
+		WHERE b.id = $1
+	`, id).Scan(
+		&b.ID, &b.HomeID, &b.GuestName, &b.GuestPhone, &b.GuestEmail,
+		&b.GuestCount, &b.CheckIn, &b.CheckOut, &b.TotalPrice, &b.Status,
+		&h.Title, &h.District, &h.Village,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, domain.ErrBookingNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return &b, &h, nil
 }

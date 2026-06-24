@@ -10,3 +10,17 @@ type CreateBookingRequest struct {
 	GuestCount int     `json:"guest_count"`
 	Comment    *string `json:"comment"`
 }
+
+type BookingSummaryResponse struct {
+	ID         string  `json:"id"`
+	HomeTitle  string  `json:"home_title"`
+	GuestName  string  `json:"guest_name"`
+	GuestPhone string  `json:"guest_phone"`
+	GuestCount int     `json:"guest_count"`
+	CheckIn    string  `json:"check_in"`
+	CheckOut   string  `json:"check_out"`
+	TotalPrice float64 `json:"total_price"`
+	Status     string  `json:"status"`
+	Comment    *string `json:"comment"`
+	CreatedAt  string  `json:"created_at"`
+}

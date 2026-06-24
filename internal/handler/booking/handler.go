@@ -44,12 +44,13 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if bookings == nil {
-		bookings = []domain.BookingSummary{}
+	items := make([]BookingSummaryResponse, len(bookings))
+	for i, b := range bookings {
+		items[i] = toBookingSummary(b)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(bookings)
+	_ = json.NewEncoder(w).Encode(items)
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -167,4 +168,20 @@ func (h *Handler) Complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
+}
+
+func toBookingSummary(b domain.BookingSummary) BookingSummaryResponse {
+	return BookingSummaryResponse{
+		ID:         b.ID,
+		HomeTitle:  b.HomeTitle,
+		GuestName:  b.GuestName,
+		GuestPhone: b.GuestPhone,
+		GuestCount: b.GuestCount,
+		CheckIn:    b.CheckIn.Format("2006-01-02"),
+		CheckOut:   b.CheckOut.Format("2006-01-02"),
+		TotalPrice: b.TotalPrice,
+		Status:     b.Status,
+		Comment:    b.Comment,
+		CreatedAt:  b.CreatedAt.Format(time.RFC3339),
+	}
 }

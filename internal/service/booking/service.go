@@ -16,6 +16,7 @@ type Service struct {
 	repository     repository
 	homeRepository homeRepository
 	notifier       notifier
+	email          emailClient
 	pool           repo.Pool
 }
 
@@ -28,12 +29,17 @@ type repository interface {
 	HasOverlapDates(ctx context.Context, tx repo.DB, homeID string, from, to time.Time) (bool, error)
 	Create(ctx context.Context, db repo.DB, b domain.Booking) (string, error)
 	GetAll(ctx context.Context, page, limit int) ([]domain.BookingSummary, error)
-	UpdateStatus(ctx context.Context, id, curentStatus, newStatus string) error
+	UpdateStatus(ctx context.Context, id, currentStatus, newStatus string) error
 	GetStatus(ctx context.Context, id string) (string, error)
+	GetByID(ctx context.Context, id string) (*domain.Booking, *domain.Home, error)
 }
 
 type notifier interface {
 	NewBooking(context.Context, domain.Booking, domain.Home) error
+}
+
+type emailClient interface {
+	BookingConfirmed(ctx context.Context, booking domain.Booking, home domain.Home) error
 }
 
 func New(
@@ -41,11 +47,13 @@ func New(
 	repository repository,
 	homeRepo homeRepository,
 	notifier notifier,
+	email emailClient,
 ) *Service {
 	return &Service{
 		repository:     repository,
 		homeRepository: homeRepo,
 		notifier:       notifier,
+		email:          email,
 		pool:           pool,
 	}
 }
@@ -178,7 +186,7 @@ func (s *Service) Confirm(ctx context.Context, id string) error {
 	err := s.repository.UpdateStatus(ctx, id, domain.StatusPending, domain.StatusConfirmed)
 
 	if err == nil {
-		// todo: отправить письмо туристу на почту
+		s.sendConfirmationEmail(ctx, id)
 		return nil
 	}
 
@@ -206,4 +214,23 @@ func (s *Service) Confirm(ctx context.Context, id string) error {
 	)
 
 	return domain.ErrInvalidBookingStatusTransition
+}
+
+func (s *Service) sendConfirmationEmail(ctx context.Context, id string) {
+	booking, home, err := s.repository.GetByID(ctx, id)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to load booking for email", "error", err, "booking_id", id)
+		return
+	}
+
+	reqID := ctx.Value(logger.RequestIDKey)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*15)
+		defer cancel()
+		ctx = context.WithValue(ctx, logger.RequestIDKey, reqID)
+
+		if err := s.email.BookingConfirmed(ctx, *booking, *home); err != nil {
+			slog.ErrorContext(ctx, "confirmation email failed", "error", err, "booking_id", id)
+		}
+	}()
 }

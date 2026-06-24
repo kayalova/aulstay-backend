@@ -44,6 +44,7 @@ func run() error {
 
 	// создаем клиент тг для отправки алертов
 	tgClient := client.NewTelegramClient(cfg.TelegramToken, cfg.TelegramChatID)
+	emailClient := client.NewEmailClient(cfg.ResendAPIKey, cfg.EmailFrom)
 
 	// настраиваем логгер
 	level := logger.ParseLevel(cfg.LogLevel)
@@ -92,7 +93,7 @@ func run() error {
 	bookingRepository := bookingRepo.New(pool)
 
 	homeServ := homeService.New(homeRepository, bookingRepository)
-	bookingServ := bookingService.New(pool, bookingRepository, homeRepository, tgClient)
+	bookingServ := bookingService.New(pool, bookingRepository, homeRepository, tgClient, emailClient)
 
 	homeHandle := homeHandler.New(homeServ)
 	bookingHandle := bookingHandler.New(bookingServ)
