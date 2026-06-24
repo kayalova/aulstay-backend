@@ -18,6 +18,7 @@ type service interface {
 	GetAll(context.Context, pagination.Query) ([]domain.Home, error)
 	GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error)
 	Calendar(ctx context.Context, id string, from, to time.Time) ([]domain.BookedPeriod, error)
+	Create(ctx context.Context, home domain.Home) (string, error)
 }
 type Handler struct {
 	service service
@@ -73,9 +74,41 @@ func (h *Handler) GetOne(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) CreateOne(w http.ResponseWriter, r *http.Request) {
+	var req CreateHomeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		handler.JSONError(w, "Некорректный формат запроса", http.StatusBadRequest)
+		return
+	}
 
+	if err := validateCreateHome(req); err != nil {
+		handler.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	home := domain.Home{
+		HostName:      req.HostName,
+		HostPhone:     req.HostPhone,
+		Title:         req.Title,
+		Description:   req.Description,
+		District:      req.District,
+		Village:       req.Village,
+		PricePerNight: req.PricePerNight,
+		MaxGuests:     req.MaxGuests,
+		Amenities:     req.Amenities,
+		Photos:        req.Photos,
+	}
+
+	id, err := h.service.Create(r.Context(), home)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "creating home failed", "error", err)
+		handler.JSONError(w, handler.ErrServerError.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id})
 }
-
 func (h *Handler) Calendar(w http.ResponseWriter, r *http.Request) {
 	from, to, err := validateCalendarQuery(r.URL.Query())
 	id := chi.URLParam(r, "id")

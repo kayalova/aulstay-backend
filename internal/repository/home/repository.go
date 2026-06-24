@@ -78,3 +78,17 @@ func (r *repository) GetOne(ctx context.Context, id string) (*domain.Home, error
 
 	return &h, nil
 }
+
+func (r *repository) Create(ctx context.Context, h domain.Home) (string, error) {
+	var id string
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO homes (host_name, host_phone, title, description, district,
+		                   village, price_per_night, max_guests, amenities, photos)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id
+	`, h.HostName, h.HostPhone, h.Title, h.Description, h.District,
+		h.Village, h.PricePerNight, h.MaxGuests, h.Amenities, h.Photos,
+	).Scan(&id)
+
+	return id, err
+}

@@ -49,3 +49,32 @@ func validateCalendarQuery(query url.Values) (time.Time, time.Time, error) {
 
 	return from, to, nil
 }
+
+func validateCreateHome(req CreateHomeRequest) error {
+	if req.HostName == "" {
+		return errors.New("Укажите имя хозяина")
+	}
+	if req.HostPhone == "" {
+		return errors.New("Укажите телефон хозяина")
+	}
+	if req.Title == "" {
+		return errors.New("Укажите название домика")
+	}
+	if req.District == "" {
+		return errors.New("Укажите район")
+	}
+	if req.Village == "" {
+		return errors.New("Укажите село")
+	}
+	if req.PricePerNight <= 0 {
+		return errors.New("Цена за ночь должна быть больше 0")
+	}
+	if req.MaxGuests <= 0 {
+		return errors.New("Количество гостей должно быть больше 0")
+	}
+
+	if len(req.Photos) == 0 {
+		return errors.New("Добавьте хотя бы одно фото")
+	}
+	return nil
+}

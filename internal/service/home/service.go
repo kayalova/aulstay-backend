@@ -11,6 +11,7 @@ import (
 type repository interface {
 	GetAll(ctx context.Context, page int, limit int) ([]domain.Home, error)
 	GetOne(ctx context.Context, id string) (*domain.Home, error)
+	Create(ctx context.Context, h domain.Home) (string, error)
 }
 type bookingRepository interface {
 	GetBookedDates(ctx context.Context, homeID string, from, to time.Time) ([]domain.BookedPeriod, error)
@@ -69,4 +70,12 @@ func (s *Service) Calendar(ctx context.Context, id string, from, to time.Time) (
 	}
 
 	return s.bookingRepository.GetBookedDates(ctx, id, from, to)
+}
+
+func (s *Service) Create(ctx context.Context, home domain.Home) (string, error) {
+	id, err := s.repository.Create(ctx, home)
+	if err != nil {
+		return "", fmt.Errorf("failed to create home: %w", err)
+	}
+	return id, nil
 }
