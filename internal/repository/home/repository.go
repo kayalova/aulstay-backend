@@ -27,7 +27,7 @@ func (r *repository) GetAll(ctx context.Context, page int, limit int) ([]domain.
 		WHERE is_active = true
 		ORDER BY created_at DESC
 		LIMIT $1 OFFSET $2
-	`, limit, offset) // todo order by
+	`, limit, offset)
 	if err != nil {
 		return nil, err
 	}

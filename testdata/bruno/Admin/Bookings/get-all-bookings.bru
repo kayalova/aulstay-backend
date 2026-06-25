@@ -11,5 +11,10 @@ get {
 }
 
 headers {
-  X-Admin-API-Key: {{admin_api_key}}
+  X-Admin-Api-Key: {{admin_api_key}}
+}
+
+params:query {
+  ~page: 1
+  ~limit: 10
 }

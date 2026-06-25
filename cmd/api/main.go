@@ -157,6 +157,19 @@ func run() error {
 		return fmt.Errorf("Server forced to shutdown: %w", err)
 	}
 
+	done := make(chan struct{})
+	go func() {
+		bookingServ.Wait() // обёртка над s.wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		log.Println("background tasks finished")
+	case <-time.After(20 * time.Second):
+		log.Println("background tasks timeout, forcing exit")
+	}
+
 	log.Println("Server stopped")
 	return nil
 }

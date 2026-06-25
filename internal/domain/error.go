@@ -10,3 +10,5 @@ var ErrBookingNotFound = errors.New("booking not found")
 var ErrNoRowsUpdated = errors.New("no rows updated")
 
 var ErrInvalidBookingStatusTransition = errors.New("invalid booking status transition")
+
+var ErrInvalidDates = errors.New("invalid booking dates")

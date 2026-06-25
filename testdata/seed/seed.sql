@@ -1,8 +1,10 @@
 -- Тестовые данные для Aulstay
 -- Запуск:
---  либо поместить содержимое в файл seed.sql psql -U postgres -d aulstay -f seed.sql
---  либо скопировать и выполнить в консоли бд
---  либо через vscode расширение sqltools (но оно мне не очень нравится)
+--   psql -U postgres -d aulstay -f testdata/seed/seed.sql (перед этим скопировать файл в файловую систему докера в папку tmp)
+-- либо скопировать содержимое и выполнить в консоли БД.
+--
+-- id домиков и броней совпадают с переменными Bruno-коллекции (home_id, booking_id),
+-- чтобы запросы работали сразу после наполнения базы.
 
 -- Дома
 INSERT INTO homes (id, host_name, host_phone, title, description, district, village, price_per_night, max_guests, amenities, photos) VALUES
@@ -17,7 +19,7 @@ INSERT INTO homes (id, host_name, host_phone, title, description, district, vill
   3500.00,
   6,
   ARRAY['wifi', 'kitchen', 'heating', 'parking', 'terrace'],
-  ARRAY['https://example.com/photos/gunib-1.jpg', 'https://example.com/photos/gunib-2.jpg']
+  ARRAY['https://storage.yandexcloud.net/aulstay-photos/1.jpg', 'https://storage.yandexcloud.net/aulstay-photos/2.jpg']
 ),
 (
   '22222222-2222-2222-2222-222222222222',
@@ -30,7 +32,7 @@ INSERT INTO homes (id, host_name, host_phone, title, description, district, vill
   5000.00,
   4,
   ARRAY['wifi', 'kitchen', 'heating', 'mangal', 'tandyr'],
-  ARRAY['https://example.com/photos/sulak-1.jpg']
+  ARRAY['https://storage.yandexcloud.net/aulstay-photos/3.jpg']
 ),
 (
   '33333333-3333-3333-3333-333333333333',
@@ -43,10 +45,12 @@ INSERT INTO homes (id, host_name, host_phone, title, description, district, vill
   2800.00,
   5,
   ARRAY['kitchen', 'heating', 'garden', 'parking'],
-  ARRAY['https://example.com/photos/tabasaran-1.jpg', 'https://example.com/photos/tabasaran-2.jpg']
+  ARRAY['https://storage.yandexcloud.net/aulstay-photos/4.jpg', 'https://storage.yandexcloud.net/aulstay-photos/5.jpg']
 );
 
 -- Бронирования
+-- Даты подобраны относительно лета 2026: confirmed/pending — в будущем (держат календарь),
+-- completed/cancelled — в прошлом.
 INSERT INTO bookings (id, home_id, guest_name, guest_phone, guest_email, guest_count, check_in, check_out, total_price, status, comment) VALUES
 (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -55,8 +59,8 @@ INSERT INTO bookings (id, home_id, guest_name, guest_phone, guest_email, guest_c
   '+79031112233',
   'zaira@example.com',
   4,
-  '2026-06-01',
-  '2026-06-05',
+  '2026-06-30',
+  '2026-07-04',
   14000.00,  -- 4 ночи × 3500
   'confirmed',
   'Хотим организовать поход к водопаду, подскажите гида'
@@ -68,8 +72,8 @@ INSERT INTO bookings (id, home_id, guest_name, guest_phone, guest_email, guest_c
   '+79161234567',
   'artem.volkov@example.com',
   2,
-  '2026-06-10',
-  '2026-06-13',
+  '2026-07-07',
+  '2026-07-10',
   15000.00,  -- 3 ночи × 5000
   'pending',
   'Первый раз в Дагестане, хотим попробовать местную кухню'
@@ -81,8 +85,8 @@ INSERT INTO bookings (id, home_id, guest_name, guest_phone, guest_email, guest_c
   '+79251234567',
   'maria.iv@example.com',
   2,
-  '2026-05-20',
-  '2026-05-23',
+  '2026-06-01',
+  '2026-06-04',
   10500.00,  -- 3 ночи × 3500
   'completed',
   NULL
@@ -94,8 +98,8 @@ INSERT INTO bookings (id, home_id, guest_name, guest_phone, guest_email, guest_c
   '+79285554433',
   'kamil@example.com',
   5,
+  '2026-06-10',
   '2026-06-15',
-  '2026-06-20',
   14000.00,  -- 5 ночей × 2800
   'cancelled',
   'Едем большой семьёй'

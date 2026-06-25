@@ -1,0 +1,16 @@
+meta {
+  name: Get Home Calendar
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/api/v1/homes/{{home_id}}/calendar?from=2026-06-01&to=2026-07-31
+  body: none
+  auth: none
+}
+
+params:query {
+  from: 2026-06-01
+  to: 2026-07-31
+}

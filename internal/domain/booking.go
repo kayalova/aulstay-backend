@@ -40,5 +40,5 @@ type BookingSummary struct {
 
 const StatusConfirmed = "confirmed"
 const StatusCompleted = "completed"
-const StatusCanceled = "canceled"
+const StatusCancelled = "cancelled"
 const StatusPending = "pending"

@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  X-Admin-API-Key: {{admin_api_key}}
+  X-Admin-Api-Key: {{admin_api_key}}
 }
 
 body:json {
@@ -25,6 +25,6 @@ body:json {
     "price_per_night": 2500,
     "max_guests": 4,
     "amenities": ["wifi", "kitchen", "heating", "parking"],
-    "photos": []
+    "photos": ["https://storage.yandexcloud.net/aulstay-photos/2.jpg"]
   }
 }

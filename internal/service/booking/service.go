@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 )
 
@@ -18,6 +19,7 @@ type Service struct {
 	notifier       notifier
 	email          emailClient
 	pool           repo.Pool
+	wg             *sync.WaitGroup
 }
 
 type homeRepository interface {
@@ -55,7 +57,12 @@ func New(
 		notifier:       notifier,
 		email:          email,
 		pool:           pool,
+		wg:             &sync.WaitGroup{},
 	}
+}
+
+func (s *Service) Wait() {
+	s.wg.Wait()
 }
 
 func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, error) {
@@ -68,7 +75,11 @@ func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, e
 		return "", domain.ErrHomeNotFound
 	}
 
-	nights := int(booking.CheckOut.Sub(booking.CheckIn).Hours() / 24) // todo: обсудить
+	const day = 24 * time.Hour
+	nights := int(booking.CheckOut.Sub(booking.CheckIn) / day)
+	if nights <= 0 {
+		return "", domain.ErrInvalidDates
+	}
 	booking.TotalPrice = float64(nights) * home.PricePerNight
 
 	tx, err := s.pool.Begin(ctx)
@@ -98,7 +109,11 @@ func (s *Service) Create(ctx context.Context, booking domain.Booking) (string, e
 	}
 
 	reqID := ctx.Value(logger.RequestIDKey)
+
+	s.wg.Add(1)
 	go func() { // когда появится нагрузка реализуем transactional outbox
+		defer s.wg.Done()
+
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*15)
 		defer cancel()
 		ctx = context.WithValue(ctx, logger.RequestIDKey, reqID)
@@ -151,7 +166,7 @@ func (s *Service) Complete(ctx context.Context, id string) error {
 }
 
 func (s *Service) Cancel(ctx context.Context, id string) error {
-	err := s.repository.UpdateStatus(ctx, id, domain.StatusPending, domain.StatusCanceled)
+	err := s.repository.UpdateStatus(ctx, id, domain.StatusPending, domain.StatusCancelled)
 	if err == nil {
 		return nil
 	}
@@ -176,7 +191,7 @@ func (s *Service) Cancel(ctx context.Context, id string) error {
 	slog.WarnContext(ctx, "invalid status transition",
 		"booking_id", id,
 		"current_status", status,
-		"target_status", domain.StatusCanceled,
+		"target_status", domain.StatusCancelled,
 	)
 
 	return domain.ErrInvalidBookingStatusTransition
@@ -224,7 +239,11 @@ func (s *Service) sendConfirmationEmail(ctx context.Context, id string) {
 	}
 
 	reqID := ctx.Value(logger.RequestIDKey)
+
+	s.wg.Add(1)
 	go func() {
+		defer s.wg.Done()
+
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*15)
 		defer cancel()
 		ctx = context.WithValue(ctx, logger.RequestIDKey, reqID)
