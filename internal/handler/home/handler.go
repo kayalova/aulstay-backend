@@ -16,7 +16,7 @@ import (
 
 type service interface {
 	GetAll(context.Context, pagination.Query) ([]domain.Home, error)
-	GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error)
+	GetByID(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error)
 	Calendar(ctx context.Context, id string, from, to time.Time) ([]domain.BookedPeriod, error)
 	Create(ctx context.Context, home domain.Home) (string, error)
 }
@@ -55,7 +55,7 @@ func (h *Handler) GetOne(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	calendar := r.URL.Query().Get("withCalendar")
 
-	home, periods, err := h.service.GetById(r.Context(), id, calendar == "true")
+	home, periods, err := h.service.GetByID(r.Context(), id, calendar == "true")
 
 	if errors.Is(err, domain.ErrHomeNotFound) {
 		slog.WarnContext(r.Context(), "attempt to get missing home", "home_id", id)

@@ -35,3 +35,13 @@ create table bookings (
 );
 
 create index idx_bookings_home_id on bookings(home_id);
+
+create table partners (
+  id uuid primary key default gen_random_uuid(),
+  name varchar(255) not null,
+  phone varchar(20) not null,
+  email varchar(255),
+  status varchar(20) default 'new', -- contacted, approved, rejected
+  created_at timestamp default now(),
+  updated_at timestamp
+);

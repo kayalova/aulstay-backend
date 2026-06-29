@@ -33,7 +33,7 @@ func (s *Service) GetAll(ctx context.Context, query pagination.Query) ([]domain.
 	return s.repository.GetAll(ctx, query.Page, query.Limit)
 }
 
-func (s *Service) GetById(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error) {
+func (s *Service) GetByID(ctx context.Context, id string, withCalendar bool) (domain.Home, []domain.BookedPeriod, error) {
 	home, err := s.repository.GetOne(ctx, id)
 	if err != nil {
 		return domain.Home{}, nil, fmt.Errorf("failed to get home: %w", err)

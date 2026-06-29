@@ -59,6 +59,27 @@ func commentOrDash(c *string) string {
 	return *c
 }
 
+func (t *TelegramClient) NewPartnerRequest(ctx context.Context, partner domain.Partner) error {
+	email := "не указан"
+
+	if partner.Email != nil {
+		email = *partner.Email
+	}
+	text := fmt.Sprintf(
+		"🤝 Запрос на партнерство!\n\n"+
+			"ФИО: %s\n"+
+			"Телефон: %s\n"+
+			"Email: %s\n"+
+			"ID в базе данных: %s",
+		partner.Name,
+		partner.Phone,
+		email,
+		partner.ID,
+	)
+
+	return t.send(ctx, text)
+}
+
 func (t *TelegramClient) send(ctx context.Context, text string) error {
 	body, _ := json.Marshal(map[string]string{
 		"chat_id": t.chatID,

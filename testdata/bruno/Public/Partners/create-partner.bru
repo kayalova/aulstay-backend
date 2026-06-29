@@ -1,0 +1,19 @@
+meta {
+  name: Create Partner
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/v1/partners
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Заира Магомедова",
+    "phone": "+79031112233",
+    "email": "zaira@example.com",
+  }
+}

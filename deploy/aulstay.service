@@ -1,0 +1,16 @@
+[Unit]
+Description=Aulstay API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=aulstay
+WorkingDirectory=/home/aulstay/app
+ExecStart=/home/aulstay/app/aulstay
+EnvironmentFile=/home/aulstay/app/.env
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -17,12 +17,15 @@ import (
 	"aulstay/internal/config"
 	bookingHandler "aulstay/internal/handler/booking"
 	homeHandler "aulstay/internal/handler/home"
+	partnerHandler "aulstay/internal/handler/partner"
 	"aulstay/internal/logger"
 	"aulstay/internal/middleware"
 	bookingRepo "aulstay/internal/repository/booking"
 	homeRepo "aulstay/internal/repository/home"
+	partnerRepo "aulstay/internal/repository/partner"
 	bookingService "aulstay/internal/service/booking"
 	homeService "aulstay/internal/service/home"
+	partnerService "aulstay/internal/service/partner"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -91,12 +94,15 @@ func run() error {
 	// создаем ручки, репозитории, сервисы
 	homeRepository := homeRepo.New(pool)
 	bookingRepository := bookingRepo.New(pool)
+	partnerRepository := partnerRepo.New(pool)
 
 	homeServ := homeService.New(homeRepository, bookingRepository)
 	bookingServ := bookingService.New(pool, bookingRepository, homeRepository, tgClient, emailClient)
+	partnerServ := partnerService.New(partnerRepository, tgClient)
 
 	homeHandle := homeHandler.New(homeServ)
 	bookingHandle := bookingHandler.New(bookingServ)
+	partnerHandle := partnerHandler.New(partnerServ)
 
 	router := chi.NewRouter()
 	router.Use(chimw.Timeout(40 * time.Second)) // таймаут обработки запроса, todo: подумать над значениями
@@ -108,16 +114,23 @@ func run() error {
 			r.Get("/{id}/calendar", homeHandle.Calendar)
 		})
 
+		r.Route("/partners", func(r chi.Router) {
+			r.Post("/", partnerHandle.Create)
+		})
+
 		r.Post("/bookings", bookingHandle.Create)
 	})
 
 	router.Route("/admin/v1", func(r chi.Router) {
 		r.Use(middleware.AdminAuth(cfg.AdminAPIKey))
 		r.Post("/homes", homeHandle.CreateOne)
+
 		r.Get("/bookings", bookingHandle.GetAll)
 		r.Post("/bookings/{id}/confirm", bookingHandle.Confirm)
 		r.Post("/bookings/{id}/cancel", bookingHandle.Cancel)
 		r.Post("/bookings/{id}/complete", bookingHandle.Complete)
+
+		r.Get("/partners/{id}", partnerHandle.GetByID)
 	})
 
 	// нужны ли нам тут таймауты будет nginx
@@ -160,6 +173,7 @@ func run() error {
 	done := make(chan struct{})
 	go func() {
 		bookingServ.Wait() // обёртка над s.wg.Wait()
+		partnerServ.Wait()
 		close(done)
 	}()
 

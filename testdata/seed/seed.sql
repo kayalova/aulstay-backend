@@ -1,7 +1,7 @@
 -- Тестовые данные для Aulstay
 -- Запуск:
---   psql -U postgres -d aulstay -f testdata/seed/seed.sql (перед этим скопировать файл в файловую систему докера в папку tmp)
--- либо скопировать содержимое и выполнить в консоли БД.
+-- 1. docker cp ./testdata/seed/seed.sql <id докер контейнера>:/tmp/seed.sql
+-- 2. psql -U postgres -d aulstay -f testdata/seed/seed.sql
 --
 -- id домиков и броней совпадают с переменными Bruno-коллекции (home_id, booking_id),
 -- чтобы запросы работали сразу после наполнения базы.
