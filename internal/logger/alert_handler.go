@@ -16,7 +16,7 @@ func NewAlertHandler(inner slog.Handler, alert func(ctx context.Context, msg str
 
 func (h *AlertHandler) Handle(ctx context.Context, r slog.Record) error {
 	if r.Level >= slog.LevelError {
-		go h.alert(ctx, r.Message)
+		go h.alert(context.Background(), r.Message)
 	}
 
 	return h.inner.Handle(ctx, r)
